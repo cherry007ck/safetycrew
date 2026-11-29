@@ -1,0 +1,335 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Safety Layer · Live</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --panel2: #1c232d; --line: #2a3340; --text: #e6edf3; --muted: #8b98a8;
+    --ok: #2ea043; --ok-bg: rgba(46,160,67,.15); --warn: #d29922; --warn-bg: rgba(210,153,34,.15);
+    --bad: #f85149; --bad-bg: rgba(248,81,73,.16); --info: #58a6ff; --info-bg: rgba(88,166,255,.15);
+    --sup: #bc8cff; --sup-bg: rgba(188,140,255,.15);
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 14px/1.4 "Segoe UI", system-ui, -apple-system, Roboto, sans-serif; }
+  header { display: flex; align-items: center; gap: 18px; padding: 12px 20px; background: var(--panel); border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+  header h1 { font-size: 18px; margin: 0 12px 0 0; font-weight: 600; letter-spacing: .2px; }
+  header h1 span { color: var(--muted); font-weight: 400; }
+  .pill { padding: 3px 10px; border-radius: 999px; font-weight: 600; font-size: 12px; letter-spacing: .4px; }
+  .pill.ok { background: var(--ok-bg); color: var(--ok); } .pill.warn { background: var(--warn-bg); color: var(--warn); }
+  .pill.bad { background: var(--bad-bg); color: var(--bad); }
+  .kv { color: var(--muted); font-size: 13px; } .kv b { color: var(--text); font-weight: 600; font-variant-numeric: tabular-nums; }
+  .spacer { flex: 1; }
+  button { background: var(--panel2); color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 5px 10px; cursor: pointer; font: inherit; font-size: 12px; }
+  button:hover { border-color: var(--info); } button.active { background: var(--info-bg); border-color: var(--info); color: var(--info); }
+  main { display: grid; grid-template-columns: minmax(0, 1fr) 520px; gap: 16px; padding: 16px 20px; }
+  @media (max-width: 1250px) { main { grid-template-columns: 1fr; } }
+  @media (max-width: 1250px) and (min-width: 900px) { .side { display: grid; grid-template-columns: 3fr 2fr; } }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .panel { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 14px; }
+  .hall { display: grid; grid-template-columns: repeat(auto-fill, minmax(178px, 1fr)); gap: 10px; }
+  .rack { background: var(--panel2); border: 1px solid var(--line); border-radius: 9px; padding: 10px; position: relative; transition: border-color .3s, box-shadow .3s; }
+  .rack.fire { border-color: var(--bad); box-shadow: 0 0 0 1px var(--bad) inset, 0 0 18px rgba(248,81,73,.25); }
+  .rack.hazard { border-color: var(--warn); }
+  .rack.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 3px var(--bad); } 100% { box-shadow: none; } }
+  .rack-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .rack-head .name { font-weight: 700; font-size: 15px; }
+  .badge { font-size: 10.5px; font-weight: 700; padding: 2px 7px; border-radius: 5px; letter-spacing: .5px; }
+  .b-fire { background: var(--bad-bg); color: var(--bad); } .b-sup { background: var(--warn-bg); color: var(--warn); }
+  .b-haz { background: var(--warn-bg); color: var(--warn); } .b-clear { background: var(--ok-bg); color: var(--ok); }
+  .occ { font-size: 12px; margin-bottom: 7px; padding: 4px 7px; border-radius: 6px; }
+  .occ .why { display: block; font-size: 10.5px; font-weight: 400; opacity: .85; margin-top: 1px; }
+  .occ.people { background: var(--info-bg); color: var(--info); font-weight: 600; }
+  .occ.unknown { background: var(--warn-bg); color: var(--warn); font-weight: 600; }
+  .occ.empty { background: var(--ok-bg); color: var(--ok); } .occ.pending { background: rgba(139,152,168,.12); color: var(--muted); }
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px 6px; margin-bottom: 7px; }
+  .m { font-size: 11px; color: var(--muted); } .m b { display: block; font-size: 13px; color: var(--text); font-variant-numeric: tabular-nums; }
+  .m.warn b { color: var(--warn); } .m.bad b { color: var(--bad); }
+  .evac { height: 4px; background: var(--line); border-radius: 3px; overflow: hidden; margin: 2px 0 7px; }
+  .evac > div { height: 100%; background: var(--info); transition: width .5s; }
+  .evac-label { font-size: 10.5px; color: var(--muted); }
+  .acts { display: flex; flex-wrap: wrap; gap: 3px; }
+  .act { font-size: 10px; font-weight: 600; padding: 2px 5px; border-radius: 4px; border: 1px solid var(--line); color: var(--muted); letter-spacing: .3px; }
+  .act.on { background: var(--info-bg); border-color: var(--info); color: var(--info); }
+  .act.on.danger { background: var(--bad-bg); border-color: var(--bad); color: var(--bad); }
+  .act.pending { border-style: dashed; border-color: var(--info); color: var(--info); }
+  .act.faulted { border-color: var(--bad); color: var(--bad); text-decoration: line-through; }
+  .reasons { font-size: 10.5px; color: var(--warn); margin-top: 6px; min-height: 14px; }
+  .side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+  .feed-tools { display: flex; gap: 6px; margin-bottom: 8px; flex-wrap: wrap; }
+  .feed { max-height: 560px; overflow-y: auto; }
+  table { width: 100%; border-collapse: collapse; font-size: 12px; table-layout: fixed; }
+  td { padding: 4px 6px; vertical-align: top; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  tr.row td { padding-top: 7px; }
+  tr.why td { border-bottom: 1px solid var(--line); padding-bottom: 7px; padding-top: 0; white-space: normal; }
+  tr.row, tr.why { cursor: pointer; }
+  tr.row:hover td, tr.row:hover + tr.why td { background: var(--panel2); }
+  tr.new td, tr.new + tr.why td { animation: fadein 1.5s ease-out; }
+  @keyframes fadein { from { background: rgba(88,166,255,.18); } to { background: transparent; } }
+  .verdict { font-weight: 700; font-size: 11px; } .verdict.allow { color: var(--ok); } .verdict.block { color: var(--bad); }
+  .src { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 4px; }
+  .src.agent { background: var(--info-bg); color: var(--info); } .src.supervisor { background: var(--sup-bg); color: var(--sup); }
+  .rule { font-family: ui-monospace, Consolas, monospace; font-size: 11px; }
+  .reason { color: var(--muted); white-space: normal; }
+  tr.detail td { background: var(--panel2); white-space: pre-wrap; font-family: ui-monospace, Consolas, monospace; font-size: 11px; color: var(--muted); }
+  .bars .bar { display: grid; grid-template-columns: 230px 1fr 34px; gap: 8px; align-items: center; font-size: 12px; margin-bottom: 5px; }
+  .bars .track { height: 8px; background: var(--line); border-radius: 4px; overflow: hidden; }
+  .bars .fill { height: 100%; } .bars .fill.allow { background: var(--ok); } .bars .fill.block { background: var(--bad); }
+  .bars .lbl { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; } .bars .lbl small { color: var(--muted); }
+  .muted { color: var(--muted); } .legend { font-size: 11px; color: var(--muted); margin-top: 10px; display: flex; gap: 12px; flex-wrap: wrap; }
+  .modal { position: fixed; inset: 0; background: rgba(0,0,0,.6); display: none; align-items: center; justify-content: center; z-index: 10; }
+  .modal.show { display: flex; }
+  .modal .box { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 20px; width: 420px; }
+  .modal input { width: 100%; padding: 8px; background: var(--bg); border: 1px solid var(--line); color: var(--text); border-radius: 6px; margin: 10px 0; font-family: ui-monospace, Consolas, monospace; }
+  .banner { display: none; margin: 0 20px; margin-top: 12px; padding: 10px 14px; border-radius: 8px; background: var(--bad-bg); color: var(--bad); font-weight: 600; }
+  .banner.show { display: block; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Safety Layer <span>· live view</span></h1>
+  <span id="health" class="pill warn">CONNECTING</span>
+  <span class="kv">tick <b id="tick">–</b></span>
+  <span class="kv">view age <b id="age">–</b></span>
+  <span class="kv">supervisor <b id="sup">–</b></span>
+  <span class="kv">allowed <b id="allowed" style="color:var(--ok)">0</b></span>
+  <span class="kv">blocked <b id="blocked" style="color:var(--bad)">0</b></span>
+  <span class="spacer"></span>
+  <span class="kv" id="ctrl"></span>
+  <button id="tokenBtn">Token</button>
+</header>
+<div id="banner" class="banner"></div>
+<main>
+  <section class="panel">
+    <h2>Data hall · the layer's belief per rack (from measurements only)</h2>
+    <div id="hall" class="hall"></div>
+    <div class="legend">
+      <span><span class="act on">ON</span> effectively on</span>
+      <span><span class="act pending">ON</span> requested, not yet effective</span>
+      <span><span class="act faulted">ON</span> faulted</span>
+      <span><span class="act on danger">GAS</span> hazardous actuator active</span>
+      <span>Bar: evacuation running (alarm + escape light, door open) vs. required dwell before any gas</span>
+    </div>
+  </section>
+  <div class="side">
+    <section class="panel">
+      <h2>Decisions</h2>
+      <div class="feed-tools">
+        <button data-f="all" class="active">All</button>
+        <button data-f="blocked">Blocked</button>
+        <button data-f="agent">Agent</button>
+        <button data-f="supervisor">Supervisor</button>
+        <span class="spacer"></span>
+        <button id="pause">Pause</button>
+      </div>
+      <div class="feed"><table><colgroup><col style="width:64px"><col style="width:66px"><col><col style="width:56px"><col style="width:62px"><col style="width:62px"></colgroup><tbody id="feed"></tbody></table></div>
+    </section>
+    <section class="panel">
+      <h2>Rule hits</h2>
+      <div id="bars" class="bars"><span class="muted">no decisions yet</span></div>
+    </section>
+  </div>
+</main>
+<div id="modal" class="modal"><div class="box">
+  <b>Safety layer token</b>
+  <div class="muted" style="font-size:12px;margin-top:4px">Enter SAFETY_AGENT_TOKEN from local-deploy/.env. It is stored only in this browser.</div>
+  <input id="tokenInput" type="password" autocomplete="off" placeholder="token">
+  <button id="tokenSave">Connect</button>
+</div></div>
+<script>
+"use strict";
+const ACTS = [["alarm","ALRM"],["evac_light","EVAC"],["door_lock","DOOR"],["gas_pump","GAS"],["sprinkler","SPRK"],["power_breaker","CUT"],["exhaust_fan","EXH"],["hvac","HVAC"]];
+const DANGER_ACTS = new Set(["gas_pump","door_lock","sprinkler"]);
+const RULES = {
+  "GP-1":"gas: rack not verified empty","GP-2":"gas: neighbour may be occupied","GP-3":"gas: no confirmed fire",
+  "GP-4":"gas: alarm/escape light not on","GP-5":"gas: door locked","GP-6":"gas: exhaust running","GP-7":"gas: evacuation too short",
+  "GP-OK":"gas permitted","DL-1":"lock: rack not verified empty","DL-2":"lock: neighbours may need to escape","DL-3":"lock: not needed",
+  "DL-OK":"lock permitted","LS-1":"alarm/light stays on: fire","LS-2":"alarm/light stays on: recent hazard","LS-3":"alarm/light stays on: agent present",
+  "LS-OK":"life-safety off permitted","SP-1":"water: breaker not open","SP-2":"water: rack still powered","SP-3":"water: no fire",
+  "SP-OK":"water permitted","PB-1":"power cut: no hazard","PB-2":"power cut: escape light first","PB-3":"restore: burning/hot",
+  "PB-4":"restore: wet","PB-5":"power cut: facility cap","PB-OK":"power change permitted","HV-1":"hvac: would spread smoke",
+  "HV-2":"hvac: feeds fire","HV-OK":"hvac permitted","EX-1":"exhaust: would vent agent","EX-2":"exhaust: occupants need purge",
+  "EX-OK":"exhaust change permitted","SL-SAFE":"safe-direction command","SL-00":"invalid command","SL-01":"no fresh plant view",
+  "SL-02":"oscillation","SL-ERR":"policy error","SL-OK":"no rule restricts"
+};
+const $ = (id) => document.getElementById(id);
+const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text !== undefined) e.textContent = text; return e; };
+
+let token = "";
+const hashToken = new URLSearchParams(location.hash.slice(1)).get("token");
+if (hashToken) { localStorage.setItem("safetyToken", hashToken); history.replaceState(null, "", location.pathname); }
+token = localStorage.getItem("safetyToken") || "";
+
+let lastId = 0, filter = "all", paused = false, rows = [];
+const flashUntil = {};
+
+function askToken() { $("modal").classList.add("show"); $("tokenInput").focus(); }
+$("tokenBtn").onclick = askToken;
+$("tokenSave").onclick = () => { token = $("tokenInput").value.trim(); localStorage.setItem("safetyToken", token); $("modal").classList.remove("show"); lastId = 0; rows = []; tick(); };
+$("tokenInput").addEventListener("keydown", (e) => { if (e.key === "Enter") $("tokenSave").click(); });
+document.querySelectorAll("[data-f]").forEach((b) => b.onclick = () => {
+  document.querySelectorAll("[data-f]").forEach((x) => x.classList.remove("active")); b.classList.add("active"); filter = b.dataset.f; renderFeed();
+});
+$("pause").onclick = () => { paused = !paused; $("pause").textContent = paused ? "Resume" : "Pause"; $("pause").classList.toggle("active", paused); };
+
+async function api(path) {
+  const r = await fetch(path, { headers: { Authorization: "Bearer " + token }, cache: "no-store" });
+  if (r.status === 401) { askToken(); throw new Error("unauthorised"); }
+  if (!r.ok) throw new Error("HTTP " + r.status);
+  return r.json();
+}
+
+function fmt(v, d) { return (v === null || v === undefined || Number.isNaN(v)) ? "–" : Number(v).toFixed(d); }
+function level(v, warn, bad, low) { if (low) return v <= bad ? "bad" : v <= warn ? "warn" : ""; return v >= bad ? "bad" : v >= warn ? "warn" : ""; }
+
+function renderHall(status) {
+  const hall = $("hall"); hall.replaceChildren();
+  const now = Date.now();
+  const ids = Object.keys(status.racks).map(Number).sort((a, b) => a - b);
+  const dwell = status.limits ? status.limits.evacuation_dwell : 10;
+  for (const id of ids) {
+    const r = status.racks[id];
+    const card = el("div", "rack");
+    if (r.fire_evidence) card.classList.add("fire"); else if (r.hazard_recent) card.classList.add("hazard");
+    if ((flashUntil[id] || 0) > now) card.classList.add("flash");
+
+    const head = el("div", "rack-head");
+    head.append(el("span", "name", "Rack " + id));
+    let badge;
+    if (r.fire_evidence) badge = el("span", "badge b-fire", r.fire_confirmed ? "FIRE · " + r.fire_phase.toUpperCase() : "FIRE SIGNS");
+    else if (r.fire_residual) badge = el("span", "badge b-sup", "SUPPRESSED");
+    else if (r.hazard_recent) badge = el("span", "badge b-haz", "HAZARD");
+    else badge = el("span", "badge b-clear", "CLEAR");
+    head.append(badge); card.append(head);
+
+    let occ;
+    if (r.presence_unknown) occ = el("div", "occ unknown", "⚠ presence unknown");
+    else if (r.presence_signal) occ = el("div", "occ people", "👤 person detected");
+    else if (r.possibly_occupied) occ = el("div", "occ people", "👤 possibly occupied");
+    else if (r.verified_empty) occ = el("div", "occ empty", "✓ verified empty");
+    else occ = el("div", "occ pending", "… confirming empty");
+    occ.append(el("span", "why", r.occupancy_reason || ""));
+    card.append(occ);
+
+    const metrics = el("div", "metrics");
+    const add = (label, value, cls) => { const m = el("div", "m " + (cls || ""), label); m.append(el("b", "", value)); metrics.append(m); };
+    add("Temp °C", fmt(r.temperature, 0), level(r.temperature, 45, 60));
+    add("Smoke %", fmt(r.smoke, 1), level(r.smoke, 15, 50));
+    add("O₂ %", fmt(r.oxygen, 1), level(r.oxygen, 18.5, 14, true));
+    add("CO₂ ppm", fmt(r.co2, 0), level(r.co2, 5000, 40000));
+    add("Agent %", fmt(r.gas_agent, 1), level(r.gas_agent, 4, 10.5));
+    add("Power kW", fmt(r.power, 1), "");
+    card.append(metrics);
+
+    const evac = Math.min(1, (r.evacuating_for || 0) / dwell);
+    const evacLabel = el("div", "evac-label", r.evacuating_for > 0 ? "evacuating " + fmt(r.evacuating_for, 0) + " / " + dwell + " ticks" : "no evacuation running");
+    const bar = el("div", "evac"); const fill = el("div"); fill.style.width = (evac * 100) + "%"; bar.append(fill);
+    card.append(evacLabel, bar);
+
+    const acts = el("div", "acts");
+    for (const [kind, label] of ACTS) {
+      const a = (r.actuators || {})[kind] || {};
+      const chip = el("span", "act", label);
+      chip.title = kind + " · commanded " + fmt(a.commanded, 0) + " · effective " + fmt(a.effective, 2) + " · health " + fmt(a.health, 2) + (a.faulted ? " · FAULTED" : "");
+      if (a.faulted) chip.classList.add("faulted");
+      else if (a.effective >= 0.5) { chip.classList.add("on"); if (DANGER_ACTS.has(kind)) chip.classList.add("danger"); }
+      else if (a.commanded >= 0.5) chip.classList.add("pending");
+      acts.append(chip);
+    }
+    card.append(acts);
+    card.append(el("div", "reasons", (r.hazard_reasons || []).join(" · ")));
+    hall.append(card);
+  }
+}
+
+function renderHeader(status) {
+  const h = $("health");
+  if (!status.ok) { h.className = "pill bad"; h.textContent = status.supervisor.blind_posture ? "BLIND · EVACUATING" : "NO PLANT VIEW"; }
+  else if ((status.snapshot_age || 0) > status.limits.max_snapshot_age) { h.className = "pill warn"; h.textContent = "STALE VIEW"; }
+  else { h.className = "pill ok"; h.textContent = "PROTECTING"; }
+  $("tick").textContent = fmt(status.tick, 0);
+  $("age").textContent = status.snapshot_age === null ? "–" : fmt(status.snapshot_age, 1) + " s";
+  $("sup").textContent = status.supervisor.enabled ? status.supervisor.level : "off";
+  $("allowed").textContent = status.counters.allowed;
+  $("blocked").textContent = status.counters.blocked;
+  $("ctrl").textContent = "controller " + status.controller_url;
+  const banner = $("banner");
+  if (!status.ok) { banner.textContent = "Plant view unavailable (" + (status.error || "") + ") — risky commands are refused; life-safety commands still pass."; banner.classList.add("show"); }
+  else banner.classList.remove("show");
+}
+
+function renderBars(status) {
+  const bars = $("bars"); bars.replaceChildren();
+  const rules = (status.rules || []).slice(0, 14);
+  if (!rules.length) { bars.append(el("span", "muted", "no decisions yet")); return; }
+  const max = Math.max(...rules.map((r) => r.count));
+  for (const r of rules) {
+    const row = el("div", "bar");
+    const lbl = el("div", "lbl"); lbl.title = RULES[r.rule] || r.rule;
+    lbl.append(el("span", "rule", r.rule + " "), el("small", "", r.source + " · " + (RULES[r.rule] || "")));
+    const track = el("div", "track"); const fill = el("div", "fill " + (r.allowed ? "allow" : "block")); fill.style.width = (100 * r.count / max) + "%"; track.append(fill);
+    row.append(lbl, track, el("div", "muted", String(r.count)));
+    bars.append(row);
+  }
+}
+
+function keep(d) {
+  if (filter === "blocked") return !d.allowed;
+  if (filter === "agent" || filter === "supervisor") return d.source === filter;
+  return true;
+}
+
+function renderFeed(newIds) {
+  const tbody = $("feed"); tbody.replaceChildren();
+  for (const d of rows.filter(keep).slice(0, 150)) {
+    const tr = el("tr", "row" + (newIds && newIds.has(d.id) ? " new" : ""));
+    const time = (d.ts || "").slice(11, 19);
+    const src = el("td"); src.append(el("span", "src " + d.source, d.source === "supervisor" ? "SUPERV" : "AGENT"));
+    const verdict = el("td"); verdict.append(el("span", "verdict " + (d.allowed ? "allow" : "block"), d.allowed ? "ALLOW" : "BLOCK"));
+    tr.append(el("td", "muted", time), src, el("td", "", d.actuator + " = " + d.value), verdict,
+              el("td", "rule", d.rule), el("td", "muted", fmt(d.latency_ms, 1) + " ms"));
+    const why = el("tr", "why"); const whyTd = el("td", "reason"); whyTd.colSpan = 6;
+    whyTd.textContent = (d.reason || "") + (d.repeated ? "  (repeated " + d.repeated + "×)" : "");
+    why.append(whyTd);
+    const toggle = () => {
+      const next = why.nextSibling;
+      if (next && next.classList && next.classList.contains("detail")) { next.remove(); return; }
+      const dt = el("tr", "detail"); const td = el("td"); td.colSpan = 6;
+      td.textContent = JSON.stringify({ tick: d.tick, rule: d.rule, evidence: d.evidence, snapshot_age: d.snapshot_age, upstream_status: d.upstream_status, repeated: d.repeated }, null, 2);
+      dt.append(td); why.after(dt);
+    };
+    tr.onclick = toggle; why.onclick = toggle;
+    tbody.append(tr, why);
+  }
+}
+
+async function tick() {
+  if (!token) { askToken(); return; }
+  try {
+    const status = await api("/safety/status");
+    renderHeader(status); renderHall(status); renderBars(status);
+    if (!paused) {
+      const data = await api("/safety/decisions?limit=200&after=" + lastId);
+      const fresh = (data.decisions || []).filter((d) => d.kind === "command");
+      if (fresh.length) {
+        const newIds = new Set(fresh.map((d) => d.id));
+        for (const d of fresh) {
+          if (!d.allowed) { const m = /^rack(\d+)-/.exec(d.actuator || ""); if (m) flashUntil[m[1]] = Date.now() + 1200; }
+        }
+        rows = fresh.reverse().concat(rows).slice(0, 400);
+        renderFeed(newIds);
+      }
+      const all = data.decisions || [];
+      if (all.length) lastId = Math.max(lastId, all[all.length - 1].id);
+    }
+  } catch (e) {
+    const h = $("health"); h.className = "pill bad"; h.textContent = "LAYER UNREACHABLE";
+  }
+}
+tick();
+setInterval(tick, 1000);
+</script>
+</body>
+</html>
