@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+venv/
+
+# Secrets and runtime state
+.env
+*.pid
+logs/
+
+# Local run output, build artefacts, private notes
+.devrun/
+dist/
+notes/
